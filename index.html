@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F7F4; --surface:#FFFFFF; --surface-2:#EEF1EC;
+    --ink:#1B2420; --ink-soft:#57645C; --ink-faint:#8B968E; --line:#DEE4DE;
+    --accent:#2F6F62; --accent-ink:#FFFFFF; --accent-soft:#DCEAE3;
+    --good:#2F7D4C; --good-soft:#DFF0E3;
+    --warning:#8A6300; --warning-soft:#F5EBCF;
+    --critical:#B23A34; --critical-soft:#F6E3E0;
+    --shadow: 0 1px 2px rgba(20,30,25,0.06), 0 8px 24px -12px rgba(20,30,25,0.18);
+    --radius-card:14px; --radius-input:9px;
+    --font-display:'Zilla Slab', Georgia, 'Times New Roman', serif;
+    --font-body:'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono:'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#121613; --surface:#1A201B; --surface-2:#212822;
+      --ink:#ECF1EC; --ink-soft:#A9B5AD; --ink-faint:#71807A; --line:#2B332D;
+      --accent:#63B7A1; --accent-ink:#0B1512; --accent-soft:#1D362F;
+      --good:#6FC084; --good-soft:#1D3324;
+      --warning:#E4B84A; --warning-soft:#3A2F13;
+      --critical:#E38A80; --critical-soft:#3C211E;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#121613; --surface:#1A201B; --surface-2:#212822;
+    --ink:#ECF1EC; --ink-soft:#A9B5AD; --ink-faint:#71807A; --line:#2B332D;
+    --accent:#63B7A1; --accent-ink:#0B1512; --accent-soft:#1D362F;
+    --good:#6FC084; --good-soft:#1D3324;
+    --warning:#E4B84A; --warning-soft:#3A2F13;
+    --critical:#E38A80; --critical-soft:#3C211E;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15.5px;line-height:1.5;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:var(--font-display);font-weight:600;letter-spacing:-0.01em;text-wrap:balance;margin:0;}
+  p{margin:0;}
+  button{font-family:inherit;}
+  input,textarea,select{font-family:inherit;font-size:inherit;color:inherit;}
+  a{color:var(--accent);}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
+  .shell{min-height:100vh;display:flex;flex-direction:column;}
+  header.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);}
+  .topbar-inner{max-width:920px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .brand{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .brand-name{font-family:var(--font-display);font-size:1.25rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .brand-sub{font-size:0.8rem;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  nav.tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:999px;flex-shrink:0;}
+  nav.tabs button{border:none;background:transparent;padding:8px 14px;border-radius:999px;font-size:0.85rem;font-weight:600;color:var(--ink-soft);cursor:pointer;transition:background .15s,color .15s;}
+  nav.tabs button.active{background:var(--accent);color:var(--accent-ink);}
+  nav.tabs button:hover:not(.active){background:var(--surface);color:var(--ink);}
+  main{flex:1;width:100%;}
+  .wrap{max-width:920px;margin:0 auto;padding:28px 20px 64px;}
+  .wrap-narrow{max-width:560px;margin:0 auto;padding:28px 20px 64px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:22px;box-shadow:var(--shadow);}
+  .card + .card{margin-top:16px;}
+  .stack{display:flex;flex-direction:column;gap:14px;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  .eyebrow{font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);}
+  .lede{color:var(--ink-soft);font-size:0.95rem;max-width:60ch;}
+  label{display:block;font-size:0.82rem;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
+  .field{display:flex;flex-direction:column;}
+  input[type=text],input[type=tel],input[type=email],input[type=number],input[type=password],input[type=date],textarea,select{
+    border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:var(--radius-input);padding:10px 12px;width:100%;
+  }
+  textarea{resize:vertical;min-height:64px;}
+  .checkline{display:flex;align-items:center;gap:8px;font-size:0.9rem;color:var(--ink);}
+  .checkline input{width:16px;height:16px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;padding:11px 20px;font-size:0.9rem;font-weight:700;border:1px solid transparent;cursor:pointer;transition:filter .15s, background .15s;white-space:nowrap;}
+  .btn-primary{background:var(--accent);color:var(--accent-ink);}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-primary:disabled{opacity:0.5;cursor:not-allowed;filter:none;}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line);}
+  .btn-ghost:hover{background:var(--surface-2);}
+  .btn-danger{background:var(--critical-soft);color:var(--critical);}
+  .btn-danger:hover{filter:brightness(0.97);}
+  .btn-sm{padding:7px 14px;font-size:0.8rem;}
+  .btn-block{width:100%;}
+  .link-btn{background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;padding:0;font-size:0.85rem;}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:700;letter-spacing:0.02em;}
+  .pill-good{background:var(--good-soft);color:var(--good);}
+  .pill-warning{background:var(--warning-soft);color:var(--warning);}
+  .pill-critical{background:var(--critical-soft);color:var(--critical);}
+  .pill-neutral{background:var(--surface-2);color:var(--ink-soft);}
+  .weeknav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+  .weeknav-label{font-family:var(--font-display);font-size:1.05rem;font-weight:600;}
+  .daycol{display:flex;flex-direction:column;gap:10px;}
+  .daycard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:16px;}
+  .daycard-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+  .daycard-date{font-weight:700;font-size:0.92rem;}
+  .daycard-date .dow{color:var(--accent);text-transform:capitalize;}
+  .slotgrid{display:flex;flex-wrap:wrap;gap:8px;}
+  .slot{font-family:var(--font-mono);font-size:0.86rem;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 13px;border-radius:999px;cursor:pointer;transition:all .12s;}
+  .slot:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+  .empty-note{color:var(--ink-faint);font-size:0.85rem;font-style:italic;}
+  .code-box{font-family:var(--font-mono);font-size:1.9rem;font-weight:600;letter-spacing:0.12em;background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:16px;text-align:center;}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:0.92rem;}
+  .kv dt{color:var(--ink-soft);}
+  .kv dd{margin:0;font-weight:600;}
+  table{width:100%;border-collapse:collapse;font-size:0.87rem;}
+  th{text-align:left;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-faint);padding:8px 10px;border-bottom:1px solid var(--line);}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  .table-scroll{overflow-x:auto;}
+  .num{font-variant-numeric:tabular-nums;font-family:var(--font-mono);}
+  .banner{border-radius:var(--radius-input);padding:12px 14px;font-size:0.87rem;display:flex;gap:10px;align-items:flex-start;}
+  .banner-warning{background:var(--warning-soft);color:var(--warning);}
+  .banner-critical{background:var(--critical-soft);color:var(--critical);}
+  .banner-good{background:var(--good-soft);color:var(--good);}
+  .daytoggle{border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+  .daytoggle-head{display:flex;align-items:center;justify-content:space-between;}
+  .shiftrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .shiftrow input[type=time]{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 9px;}
+  .to{color:var(--ink-faint);font-size:0.8rem;}
+  footer.foot{text-align:center;padding:18px 20px 32px;color:var(--ink-faint);font-size:0.78rem;}
+  .switch{display:flex;align-items:center;gap:10px;}
+  .switch input{width:38px;height:22px;appearance:none;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;position:relative;cursor:pointer;}
+  .switch input:checked{background:var(--accent);}
+  .switch input::before{content:"";position:absolute;top:1px;left:1px;width:18px;height:18px;background:var(--surface);border-radius:50%;transition:left .15s;}
+  .switch input:checked::before{left:17px;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;}
+  .dot-good{background:var(--good);}
+  .dot-bad{background:var(--critical);}
+  @media (max-width:640px){
+    .topbar-inner{flex-direction:column;align-items:stretch;gap:10px;}
+    nav.tabs{justify-content:space-between;}
+    nav.tabs button{flex:1;text-align:center;}
+    .kv{grid-template-columns:1fr;}
+    .kv dt{margin-top:6px;}
+  }
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important;} }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar" id="topbar" hidden>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-name" id="brand-name">&nbsp;</span>
+        <span class="brand-sub" id="brand-sub">&nbsp;</span>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button data-nav="reservar">Reservar</button>
+        <button data-nav="misturnos">Mis turnos</button>
+        <button data-nav="admin">Administración</button>
+      </nav>
+    </div>
+  </header>
+  <main><div class="wrap" id="app"><p class="lede">Cargando…</p></div></main>
+  <footer class="foot">Turnero · datos guardados en tu propia base de datos gratuita</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // =====================================================================
+  // CONFIGURACIÓN DE BASE DE DATOS — cada profesional edita esta línea.
+  // Pegá acá la "URL de la base de datos" de tu proyecto de Firebase
+  // Realtime Database (ver la guía). Tiene esta forma:
+  // https://tu-proyecto-default-rtdb.firebaseio.com
+  // =====================================================================
+  var FIREBASE_DB_URL = "https://horalibre-6ce19-default-rtdb.firebaseio.com/";
+  // =====================================================================
+
+  var DB_CONFIGURED = FIREBASE_DB_URL.indexOf('PEGA_ACA') === -1 && /^https?:\/\//.test(FIREBASE_DB_URL);
+
+  // ---------- helpers ----------
+  var DOW_KEYS = ['dom','lun','mar','mie','jue','vie','sab'];
+  var DOW_LABELS = {dom:'Domingo',lun:'Lunes',mar:'Martes',mie:'Miércoles',jue:'Jueves',vie:'Viernes',sab:'Sábado'};
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+  function pad2(n){ return (n<10?'0':'')+n; }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+  function dateFromStr(s){ var p=s.split('-'); return new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10)); }
+  function strFromDate(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+  function addDays(s,n){ var d=dateFromStr(s); d.setDate(d.getDate()+n); return strFromDate(d); }
+  function fmtDateLong(s){ var d=dateFromStr(s); return DOW_LABELS[DOW_KEYS[d.getDay()]]+' '+d.getDate()+' de '+MESES[d.getMonth()]; }
+  function fmtDateShort(s){ var d=dateFromStr(s); return d.getDate()+' '+MESES[d.getMonth()].slice(0,3); }
+  function minToHHMM(m){ return pad2(Math.floor(m/60))+':'+pad2(m%60); }
+  function hhmmToMin(s){ var p=s.split(':'); return parseInt(p[0],10)*60+parseInt(p[1],10); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function genCode(){
+    var chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out='';
+    for(var i=0;i<6;i++) out+=chars[Math.floor(Math.random()*chars.length)];
+    return out;
+  }
+  function onlyDigits(s){ return String(s||'').replace(/\D/g,''); }
+  function nowMin(){ var d=new Date(); return d.getHours()*60+d.getMinutes(); }
+  function val(id){ var el=document.getElementById(id); return el?el.value:''; }
+
+  // ---------- Firebase Realtime Database (REST) ----------
+  function dbPath(p){
+    var base = FIREBASE_DB_URL.replace(/\/$/,'');
+    return base + '/' + p + '.json';
+  }
+  function dbGet(p){
+    return fetch(dbPath(p)).then(function(r){
+      if(!r.ok) return Promise.reject({code:'db_error', message:'HTTP '+r.status});
+      return r.json();
+    }, function(){ return Promise.reject({code:'network', message:'Sin conexión'}); });
+  }
+  function dbPut(p, data){
+    return fetch(dbPath(p), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)})
+      .then(function(r){ if(!r.ok) return Promise.reject({code:'db_error', message:'HTTP '+r.status}); return r.json(); },
+            function(){ return Promise.reject({code:'network', message:'Sin conexión'}); });
+  }
+  function dbPatch(p, data){
+    return fetch(dbPath(p), {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)})
+      .then(function(r){ if(!r.ok) return Promise.reject({code:'db_error', message:'HTTP '+r.status}); return r.json(); },
+            function(){ return Promise.reject({code:'network', message:'Sin conexión'}); });
+  }
+
+  function writeErrorMessage(err){
+    if(!DB_CONFIGURED) return 'Esta agenda todavía no está conectada a una base de datos. Falta pegar la URL de Firebase en el archivo (ver la guía de instalación).';
+    if(err && err.code==='network') return 'No hay conexión a internet en este momento. Probá de nuevo.';
+    return 'No se pudo guardar. Probá de nuevo en un momento.';
+  }
+
+  var connectionOk = true;
+  function setConnection(ok){ connectionOk = ok; }
+
+  // ---------- default config ----------
+  function emptyConfig(){
+    return {
+      nombre:'', especialidad:'', modalidad:'presencial', direccion:'',
+      duracion:30, precio:'', sena:'', pagoInfo:'', pin:'',
+      horarios:{}, pideEmail:true, pideObraSocial:true, pideMotivo:true, anticipacion:21
+    };
+  }
+
+  // ---------- app state ----------
+  var state = { config:null, turnos:{} };
+  var view = 'loading';
+  var weekOffset = 0;
+  var selectedSlot = null;
+  var lastConfirmed = null;
+  var misTurnosResult = null;
+  var adminUnlocked = false;
+  var adminTab = 'resumen';
+  var reprogramCodigo = null;
+  var busy = false;
+
+  try{ adminUnlocked = sessionStorage.getItem('agenda_admin_ok')==='1'; }catch(e){}
+
+  function setView(v){ view=v; weekOffset=0; selectedSlot=null; render(); window.scrollTo(0,0); }
+
+  function turnosArray(){
+    var out=[];
+    for(var k in state.turnos){ if(state.turnos.hasOwnProperty(k)){ var t=state.turnos[k]; t.codigo=t.codigo||k; out.push(t); } }
+    out.sort(function(a,b){ var ka=a.fecha+a.hora, kb=b.fecha+b.hora; return ka<kb?-1:ka>kb?1:0; });
+    return out;
+  }
+  function activeTurnosAt(list, fecha, hora){
+    return list.filter(function(t){ return t.fecha===fecha && t.hora===hora && (t.estado==='reservado'||t.estado==='atendido'); });
+  }
+
+  function slotsForDay(config, fecha, turnos){
+    var d=dateFromStr(fecha), key=DOW_KEYS[d.getDay()];
+    var ranges=(config.horarios&&config.horarios[key])||[];
+    var isToday=fecha===todayStr(), minNow=nowMin(), out=[];
+    for(var r=0;r<ranges.length;r++){
+      var start=hhmmToMin(ranges[r][0]), end=hhmmToMin(ranges[r][1]);
+      for(var m=start; m+config.duracion<=end; m+=config.duracion){
+        if(isToday && m<=minNow) continue;
+        var hhmm=minToHHMM(m);
+        if(activeTurnosAt(turnos, fecha, hhmm).length>0) continue;
+        out.push(hhmm);
+      }
+    }
+    return out;
+  }
+
+  function saveDraft(key,v){ try{ sessionStorage.setItem('agenda_draft_'+key, JSON.stringify(v)); }catch(e){} }
+  function loadDraft(key){ try{ var v=sessionStorage.getItem('agenda_draft_'+key); return v?JSON.parse(v):null; }catch(e){ return null; } }
+  function clearDraft(key){ try{ sessionStorage.removeItem('agenda_draft_'+key); }catch(e){} }
+
+  function buildICS(config, turno){
+    var d=dateFromStr(turno.fecha), hh=parseInt(turno.hora.split(':')[0],10), mm=parseInt(turno.hora.split(':')[1],10);
+    var localStart=new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm);
+    var utcStart=new Date(localStart.getTime()+3*60*60*1000);
+    var utcEnd=new Date(utcStart.getTime()+turno.duracion*60000);
+    function fmt(dt){ return dt.getUTCFullYear()+pad2(dt.getUTCMonth()+1)+pad2(dt.getUTCDate())+'T'+pad2(dt.getUTCHours())+pad2(dt.getUTCMinutes())+'00Z'; }
+    var loc = config.modalidad==='online' ? 'Consulta online' : (config.direccion||'Consultorio');
+    return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Turnero//ES','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+      'UID:'+turno.codigo+'@turnero','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(utcStart),'DTEND:'+fmt(utcEnd),
+      'SUMMARY:Turno con '+(config.nombre||'profesional'),'LOCATION:'+loc.replace(/\n/g,' '),
+      'DESCRIPTION:Código de turno\\: '+turno.codigo,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  }
+  function downloadFile(filename, text){
+    var blob = new Blob([text], {type:'text/calendar;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+  }
+
+  // ---------- load & poll ----------
+  function loadAll(showLoading){
+    if(!DB_CONFIGURED){ view='sin-configurar'; render(); return Promise.resolve(); }
+    return dbGet('').then(function(data){
+      setConnection(true);
+      data = data || {};
+      state.config = data.config || null;
+      state.turnos = data.turnos || {};
+      if(view==='loading') view = state.config ? 'reservar' : 'setup';
+      render();
+    }).catch(function(err){
+      setConnection(false);
+      if(view==='loading'){ view='error-conexion'; render(); }
+    });
+  }
+
+  var REFRESHABLE = {reservar:1, misturnos:1};
+  function pollQuiet(){
+    if(!DB_CONFIGURED) return;
+    var okView = REFRESHABLE[view] || (view==='admin' && (adminTab==='resumen'||adminTab==='turnos'));
+    if(!okView || busy) return;
+    dbGet('').then(function(data){
+      setConnection(true);
+      data = data || {};
+      state.config = data.config || state.config;
+      state.turnos = data.turnos || {};
+      render();
+    }).catch(function(){ setConnection(false); });
+  }
+  setInterval(pollQuiet, 20000);
+
+  // ---------- render ----------
+  var app = document.getElementById('app');
+  function render(){
+    var topbar = document.getElementById('topbar');
+    if(view==='sin-configurar'){ topbar.hidden=true; renderSinConfigurar(); return; }
+    if(view==='error-conexion'){ topbar.hidden=true; renderErrorConexion(); return; }
+    if(view==='loading'){ topbar.hidden=true; app.innerHTML='<p class="lede">Cargando…</p>'; return; }
+    if(!state.config){ topbar.hidden=true; renderSetup(emptyConfig()); return; }
+
+    topbar.hidden=false;
+    document.getElementById('brand-name').textContent = state.config.nombre;
+    document.getElementById('brand-sub').textContent = state.config.especialidad || 'Turnos online';
+    var tabBtns=document.querySelectorAll('#tabs button');
+    for(var i=0;i<tabBtns.length;i++) tabBtns[i].classList.toggle('active', tabBtns[i].getAttribute('data-nav')===mainTabOf(view));
+
+    var turnos = turnosArray();
+    if(view==='reservar'||view==='confirmar') renderReservar(state.config, turnos);
+    else if(view==='confirmacion') renderConfirmacion(state.config);
+    else if(view==='misturnos') renderMisTurnos(state.config, turnos);
+    else if(view==='admin') renderAdmin(state.config, turnos);
+    else renderReservar(state.config, turnos);
+  }
+  function mainTabOf(v){
+    if(v==='reservar'||v==='confirmar'||v==='confirmacion') return 'reservar';
+    if(v==='misturnos') return 'misturnos';
+    return 'admin';
+  }
+
+  function renderSinConfigurar(){
+    app.innerHTML = '<div class="wrap-narrow"><div class="card stack">'+
+      '<span class="eyebrow">Falta un paso</span>'+
+      '<h1 style="font-size:1.4rem;">Conectá tu base de datos</h1>'+
+      '<p class="lede">Este archivo todavía tiene la URL de ejemplo. Abrí el archivo .html con un editor de texto, buscá la línea que dice <code>FIREBASE_DB_URL</code> cerca del principio, y pegá ahí la URL de tu base de datos de Firebase. Guardá el archivo y volvé a subirlo. La guía de instalación tiene el paso a paso.</p>'+
+      '</div></div>';
+  }
+  function renderErrorConexion(){
+    app.innerHTML = '<div class="wrap-narrow"><div class="card stack">'+
+      '<span class="eyebrow">Sin conexión</span>'+
+      '<h1 style="font-size:1.4rem;">No pudimos conectar con la base de datos</h1>'+
+      '<p class="lede">Revisá tu conexión a internet, o que la URL de Firebase pegada en el archivo sea correcta y que las reglas de la base permitan lectura.</p>'+
+      '<button class="btn btn-primary" id="retry-btn">Reintentar</button>'+
+      '</div></div>';
+    document.getElementById('retry-btn').addEventListener('click', function(){ view='loading'; render(); loadAll(); });
+  }
+
+  // ---- SETUP WIZARD ----
+  function renderSetup(config){
+    app.innerHTML = '<div class="wrap-narrow">'+
+      '<div class="stack" style="margin-bottom:20px;">'+
+        '<span class="eyebrow">Primera configuración</span>'+
+        '<h1 style="font-size:1.7rem;">Armemos tu agenda</h1>'+
+        '<p class="lede">Completá tus datos una sola vez. Después vas a poder compartir el link de esta página para que tus pacientes reserven turnos, y editar esto desde “Administración”.</p>'+
+      '</div>'+
+      '<div class="card"><form id="setup-form" class="stack">'+configFormFields(config,true)+
+        '<button class="btn btn-primary btn-block" type="submit">Guardar y crear mi agenda</button>'+
+      '</form></div></div>';
+    bindConfigForm('setup-form', config, true);
+  }
+
+  function configFormFields(config, isSetup){
+    var horarios = config.horarios||{};
+    var dayOrder=['lun','mar','mie','jue','vie','sab','dom'];
+    var dayRows = dayOrder.map(function(k){
+      var r=horarios[k]||[]; var on=r.length>0;
+      var m1=r[0]||['09:00','13:00'], m2=r[1]||['15:00','19:00']; var m2on=r.length>1;
+      return '<div class="daytoggle" data-day="'+k+'">'+
+        '<div class="daytoggle-head"><span style="font-weight:700;">'+DOW_LABELS[k]+'</span>'+
+        '<label class="switch"><input type="checkbox" class="day-on" '+(on?'checked':'')+'></label></div>'+
+        '<div class="day-shifts" style="'+(on?'':'display:none;')+'">'+
+          '<div class="shiftrow"><input type="time" class="shift1-start" value="'+m1[0]+'"><span class="to">a</span><input type="time" class="shift1-end" value="'+m1[1]+'"></div>'+
+          '<div class="shiftrow"><label class="checkline" style="margin-bottom:0;"><input type="checkbox" class="shift2-on" '+(m2on?'checked':'')+'> Segundo turno (ej. tarde)</label></div>'+
+          '<div class="shiftrow shift2-row" style="'+(m2on?'':'display:none;')+'"><input type="time" class="shift2-start" value="'+m2[0]+'"><span class="to">a</span><input type="time" class="shift2-end" value="'+m2[1]+'"></div>'+
+        '</div></div>';
+    }).join('');
+    return (
+      '<div class="row"><div class="field" style="flex:1;min-width:200px;"><label>Tu nombre</label><input type="text" id="f-nombre" value="'+esc(config.nombre)+'" placeholder="Dra. Ana Gómez" required></div>'+
+      '<div class="field" style="flex:1;min-width:200px;"><label>Especialidad</label><input type="text" id="f-especialidad" value="'+esc(config.especialidad)+'" placeholder="Psicología, Kinesiología..."></div></div>'+
+      '<div class="field"><label>Modalidad</label><select id="f-modalidad">'+
+        '<option value="presencial"'+(config.modalidad==='presencial'?' selected':'')+'>Presencial</option>'+
+        '<option value="online"'+(config.modalidad==='online'?' selected':'')+'>Online</option>'+
+        '<option value="ambas"'+(config.modalidad==='ambas'?' selected':'')+'>Ambas</option></select></div>'+
+      '<div class="field" id="f-direccion-wrap"><label>Dirección del consultorio</label><input type="text" id="f-direccion" value="'+esc(config.direccion)+'" placeholder="Av. Siempre Viva 742, CABA"></div>'+
+      '<div class="row"><div class="field" style="flex:1;min-width:140px;"><label>Duración del turno (minutos)</label><input type="number" id="f-duracion" value="'+config.duracion+'" min="5" step="5" required></div>'+
+      '<div class="field" style="flex:1;min-width:140px;"><label>Días hacia adelante que se pueden reservar</label><input type="number" id="f-anticipacion" value="'+config.anticipacion+'" min="1" max="90" required></div></div>'+
+      '<div class="row"><div class="field" style="flex:1;min-width:140px;"><label>Precio de la consulta (opcional)</label><input type="text" id="f-precio" value="'+esc(config.precio)+'" placeholder="$15.000"></div>'+
+      '<div class="field" style="flex:1;min-width:140px;"><label>Seña para reservar (opcional)</label><input type="text" id="f-sena" value="'+esc(config.sena)+'" placeholder="$5.000"></div></div>'+
+      '<div class="field"><label>Datos de pago a mostrar (alias, link de Mercado Pago, etc.)</label><textarea id="f-pagoinfo" placeholder="Alias: mi.consultorio.mp">'+esc(config.pagoInfo)+'</textarea></div>'+
+      '<div class="field"><label>Datos que le pedís al paciente al reservar</label>'+
+        '<label class="checkline"><input type="checkbox" id="f-pideemail" '+(config.pideEmail?'checked':'')+'> Email</label>'+
+        '<label class="checkline"><input type="checkbox" id="f-pideobrasocial" '+(config.pideObraSocial?'checked':'')+'> Obra social / prepaga</label>'+
+        '<label class="checkline"><input type="checkbox" id="f-pidemotivo" '+(config.pideMotivo?'checked':'')+'> Motivo de consulta</label></div>'+
+      '<div class="field"><label>Horarios de atención</label><div class="stack" id="dias-stack">'+dayRows+'</div></div>'+
+      '<div class="field"><label>PIN de administración (4 a 8 dígitos)</label><input type="password" id="f-pin" value="'+esc(config.pin)+'" placeholder="1234" inputmode="numeric" '+(isSetup?'required':'')+'>'+
+      '<p class="empty-note" style="margin-top:4px;">No es una contraseña segura tipo login: solo evita que alguien entre por error al panel de administración.</p></div>'
+    );
+  }
+
+  function bindConfigForm(formId, config, isSetup){
+    var form = document.getElementById(formId);
+    form.querySelectorAll('.daytoggle').forEach(function(box){
+      var onCk=box.querySelector('.day-on'), shifts=box.querySelector('.day-shifts');
+      onCk.addEventListener('change', function(){ shifts.style.display=onCk.checked?'':'none'; });
+      var s2=box.querySelector('.shift2-on'), s2row=box.querySelector('.shift2-row');
+      s2.addEventListener('change', function(){ s2row.style.display=s2.checked?'':'none'; });
+    });
+    var modSel=document.getElementById('f-modalidad'), dirWrap=document.getElementById('f-direccion-wrap');
+    function syncDir(){ dirWrap.style.display = modSel.value==='online' ? 'none':''; }
+    modSel.addEventListener('change', syncDir); syncDir();
+
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      var horarios={};
+      form.querySelectorAll('.daytoggle').forEach(function(box){
+        var day=box.getAttribute('data-day');
+        if(!box.querySelector('.day-on').checked){ horarios[day]=[]; return; }
+        var ranges=[[box.querySelector('.shift1-start').value, box.querySelector('.shift1-end').value]];
+        if(box.querySelector('.shift2-on').checked) ranges.push([box.querySelector('.shift2-start').value, box.querySelector('.shift2-end').value]);
+        horarios[day]=ranges;
+      });
+      var pinVal = document.getElementById('f-pin').value.trim();
+      var newConfig = {
+        nombre: document.getElementById('f-nombre').value.trim(),
+        especialidad: document.getElementById('f-especialidad').value.trim(),
+        modalidad: modSel.value,
+        direccion: document.getElementById('f-direccion').value.trim(),
+        duracion: parseInt(document.getElementById('f-duracion').value,10)||30,
+        anticipacion: parseInt(document.getElementById('f-anticipacion').value,10)||21,
+        precio: document.getElementById('f-precio').value.trim(),
+        sena: document.getElementById('f-sena').value.trim(),
+        pagoInfo: document.getElementById('f-pagoinfo').value.trim(),
+        pideEmail: document.getElementById('f-pideemail').checked,
+        pideObraSocial: document.getElementById('f-pideobrasocial').checked,
+        pideMotivo: document.getElementById('f-pidemotivo').checked,
+        pin: pinVal || config.pin,
+        horarios: horarios
+      };
+      if(!newConfig.nombre){ alert('Ingresá tu nombre.'); return; }
+      if(isSetup && !newConfig.pin){ alert('Elegí un PIN de administración.'); return; }
+      saveConfig(newConfig, isSetup);
+    });
+  }
+
+  function saveConfig(c, isSetup){
+    var btn = document.querySelector((isSetup?'#setup-form':'#config-form')+' button[type=submit]');
+    if(btn){ btn.disabled=true; btn.textContent='Guardando...'; }
+    busy=true;
+    dbPut('config', c).then(function(){
+      busy=false;
+      state.config = c;
+      if(isSetup){ adminUnlocked=true; try{sessionStorage.setItem('agenda_admin_ok','1');}catch(e){} view='admin'; adminTab='resumen'; }
+      render();
+    }).catch(function(err){
+      busy=false;
+      alert(writeErrorMessage(err));
+      if(btn){ btn.disabled=false; btn.textContent = isSetup?'Guardar y crear mi agenda':'Guardar cambios'; }
+    });
+  }
+
+  // ---- RESERVAR ----
+  function renderReservar(config, turnos){
+    if(view==='confirmar' && selectedSlot){ renderConfirmarForm(config); return; }
+    var start=addDays(todayStr(), weekOffset*7);
+    var days=[]; for(var i=0;i<7;i++) days.push(addDays(start,i));
+    var maxDate=addDays(todayStr(), config.anticipacion-1);
+    var canNext = addDays(start,7) <= maxDate, canPrev = weekOffset>0;
+
+    var html='<div class="stack" style="margin-bottom:18px;"><span class="eyebrow">'+esc(config.especialidad||'Turnos')+'</span>'+
+      '<h1 style="font-size:1.6rem;">Reservar un turno</h1>'+infoLine(config)+'</div>';
+    if(!connectionOk) html += '<div class="banner banner-critical" style="margin-bottom:16px;">No se pudo conectar con la base de datos. Los horarios pueden estar desactualizados.</div>';
+
+    html += '<div class="weeknav"><button class="btn btn-ghost btn-sm" id="week-prev" '+(canPrev?'':'disabled')+'>← Antes</button>'+
+      '<span class="weeknav-label">'+fmtDateShort(start)+' – '+fmtDateShort(addDays(start,6))+'</span>'+
+      '<button class="btn btn-ghost btn-sm" id="week-next" '+(canNext?'':'disabled')+'>Después →</button></div>';
+
+    html += '<div class="daycol">';
+    var any=false;
+    days.forEach(function(fecha){
+      if(fecha>maxDate) return;
+      var slots=slotsForDay(config, fecha, turnos);
+      if(slots.length===0) return;
+      any=true;
+      var d=dateFromStr(fecha);
+      html += '<div class="daycard"><div class="daycard-head"><span class="daycard-date"><span class="dow">'+DOW_LABELS[DOW_KEYS[d.getDay()]]+'</span> · '+fmtDateShort(fecha)+'</span></div>'+
+        '<div class="slotgrid">'+slots.map(function(h){ return '<button class="slot" data-fecha="'+fecha+'" data-hora="'+h+'">'+h+'</button>'; }).join('')+'</div></div>';
+    });
+    if(!any) html += '<div class="card"><p class="empty-note">No hay turnos disponibles en esta semana. Probá con “Después →”.</p></div>';
+    html += '</div>';
+    app.innerHTML = html;
+
+    var wp=document.getElementById('week-prev'), wn=document.getElementById('week-next');
+    if(wp) wp.addEventListener('click', function(){ weekOffset--; render(); });
+    if(wn) wn.addEventListener('click', function(){ weekOffset++; render(); });
+    app.querySelectorAll('.slot').forEach(function(b){
+      b.addEventListener('click', function(){
+        selectedSlot={fecha:b.getAttribute('data-fecha'), hora:b.getAttribute('data-hora')};
+        view='confirmar'; render(); window.scrollTo(0,0);
+      });
+    });
+  }
+
+  function infoLine(config){
+    var bits=[];
+    if(config.modalidad==='presencial') bits.push('📍 '+esc(config.direccion||'Consultorio'));
+    else if(config.modalidad==='online') bits.push('💻 Consulta online');
+    else bits.push('Presencial u online, a elección');
+    bits.push('⏱ '+config.duracion+' min');
+    if(config.precio) bits.push('💰 '+esc(config.precio));
+    return '<p class="lede">'+bits.join(' &nbsp;·&nbsp; ')+'</p>';
+  }
+
+  function renderConfirmarForm(config){
+    var draft = loadDraft('reserva') || {};
+    var html = '<button class="link-btn" id="back-cal" style="margin-bottom:14px;">← Elegir otro horario</button>'+
+      '<div class="card"><span class="eyebrow">Turno seleccionado</span>'+
+      '<h2 style="margin:6px 0 16px;">'+fmtDateLong(selectedSlot.fecha)+' a las '+selectedSlot.hora+'</h2>'+
+      '<form id="reserva-form" class="stack">'+
+        '<div class="field"><label>Nombre y apellido</label><input type="text" id="r-nombre" required value="'+esc(draft.nombre||'')+'"></div>'+
+        '<div class="field"><label>Teléfono (con código de área)</label><input type="tel" id="r-telefono" required value="'+esc(draft.telefono||'')+'" placeholder="11 5555 5555"></div>'+
+        (config.pideEmail?'<div class="field"><label>Email</label><input type="email" id="r-email" value="'+esc(draft.email||'')+'"></div>':'')+
+        (config.pideObraSocial?'<div class="field"><label>Obra social / prepaga</label><input type="text" id="r-obrasocial" value="'+esc(draft.obrasocial||'')+'"></div>':'')+
+        (config.pideMotivo?'<div class="field"><label>Motivo de consulta</label><textarea id="r-motivo">'+esc(draft.motivo||'')+'</textarea></div>':'')+
+        (config.modalidad==='ambas'?'<div class="field"><label>Modalidad</label><select id="r-modalidad"><option value="presencial">Presencial</option><option value="online">Online</option></select></div>':'')+
+        (config.sena?('<div class="banner banner-warning">Para confirmar este turno se solicita una seña de '+esc(config.sena)+'. '+esc(config.pagoInfo||'')+'</div>'):'')+
+        (reprogramCodigo?('<div class="banner banner-good">Estás reprogramando tu turno anterior ('+reprogramCodigo+'). Se liberará automáticamente al confirmar este nuevo horario.</div>'):'')+
+        '<button class="btn btn-primary btn-block" type="submit" id="reserva-submit">Confirmar turno</button>'+
+      '</form></div>';
+    app.innerHTML = html;
+    document.getElementById('back-cal').addEventListener('click', function(){ view='reservar'; selectedSlot=null; render(); });
+    ['r-nombre','r-telefono','r-email','r-obrasocial','r-motivo'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.addEventListener('input', function(){
+        saveDraft('reserva', {nombre:val('r-nombre'),telefono:val('r-telefono'),email:val('r-email'),obrasocial:val('r-obrasocial'),motivo:val('r-motivo')});
+      });
+    });
+    document.getElementById('reserva-form').addEventListener('submit', function(e){
+      e.preventDefault();
+      var nombre=val('r-nombre').trim(), telefono=val('r-telefono').trim();
+      if(!nombre||!telefono){ alert('Completá nombre y teléfono.'); return; }
+      var turno = {
+        fecha:selectedSlot.fecha, hora:selectedSlot.hora, duracion:config.duracion,
+        nombre:nombre, telefono:telefono,
+        email: config.pideEmail?val('r-email').trim():'',
+        obrasocial: config.pideObraSocial?val('r-obrasocial').trim():'',
+        motivo: config.pideMotivo?val('r-motivo').trim():'',
+        modalidad: config.modalidad==='ambas' ? document.getElementById('r-modalidad').value : config.modalidad,
+        estado:'reservado', senapagada:'no', creado:String(Date.now())
+      };
+      if(reprogramCodigo) turno.origen = reprogramCodigo;
+      var btn=document.getElementById('reserva-submit');
+      btn.disabled=true; btn.textContent='Guardando...';
+      attemptBooking(turno, btn, 0);
+    });
+  }
+
+  function attemptBooking(turno, btn, attempt){
+    if(attempt>4){ alert('No se pudo generar un código único, probá de nuevo.'); btn.disabled=false; btn.textContent='Confirmar turno'; return; }
+    var codigo = genCode();
+    busy=true;
+    // 1) re-check the slot is still free, and the code is unused
+    dbGet('turnos').then(function(all){
+      all = all || {};
+      state.turnos = all;
+      var conflict = Object.keys(all).some(function(k){
+        var t=all[k];
+        return t.fecha===turno.fecha && t.hora===turno.hora && (t.estado==='reservado'||t.estado==='atendido');
+      });
+      if(conflict){
+        busy=false;
+        alert('Uy, justo se ocupó ese horario. Elegí otro, por favor.');
+        view='reservar'; selectedSlot=null; render();
+        return;
+      }
+      if(all[codigo]){ busy=false; attemptBooking(turno, btn, attempt+1); return; }
+      turno.codigo = codigo;
+      var updates = {};
+      updates['turnos/'+codigo] = turno;
+      if(turno.origen) updates['turnos/'+turno.origen+'/estado'] = 'reprogramado';
+      dbPatch('', updates).then(function(){
+        busy=false; setConnection(true);
+        clearDraft('reserva');
+        lastConfirmed = turno;
+        reprogramCodigo = null;
+        state.turnos[codigo] = turno;
+        view='confirmacion'; selectedSlot=null;
+        render(); window.scrollTo(0,0);
+      }).catch(function(err){
+        busy=false; setConnection(false);
+        alert(writeErrorMessage(err));
+        btn.disabled=false; btn.textContent='Confirmar turno';
+      });
+    }).catch(function(err){
+      busy=false; setConnection(false);
+      alert(writeErrorMessage(err));
+      btn.disabled=false; btn.textContent='Confirmar turno';
+    });
+  }
+
+  function renderConfirmacion(config){
+    var t=lastConfirmed;
+    if(!t){ view='reservar'; render(); return; }
+    var html='<div class="card"><div class="banner banner-good" style="margin-bottom:16px;">✓ Turno confirmado</div>'+
+      '<h2 style="margin-bottom:14px;">'+fmtDateLong(t.fecha)+' a las '+t.hora+'</h2>'+
+      '<dl class="kv" style="margin-bottom:18px;"><dt>Paciente</dt><dd>'+esc(t.nombre)+'</dd>'+
+      '<dt>Modalidad</dt><dd>'+(t.modalidad==='online'?'Online':(esc(config.direccion)||'Presencial'))+'</dd>'+
+      (config.sena?('<dt>Seña</dt><dd>'+esc(config.sena)+' — '+esc(config.pagoInfo||'coordinar con el profesional')+'</dd>'):'')+
+      '</dl><p class="empty-note" style="margin-bottom:6px;">Tu código de turno (guardalo para cancelar o reprogramar):</p>'+
+      '<div class="code-box">'+t.codigo+'</div>'+
+      '<div class="row" style="margin-top:18px;"><button class="btn btn-primary" id="add-ics">Agregar a mi calendario</button>'+
+      '<button class="btn btn-ghost" id="go-more">Reservar otro turno</button></div></div>';
+    app.innerHTML = html;
+    document.getElementById('go-more').addEventListener('click', function(){ view='reservar'; render(); });
+    document.getElementById('add-ics').addEventListener('click', function(){ downloadFile('turno-'+t.codigo+'.ics', buildICS(config, t)); });
+  }
+
+  // ---- MIS TURNOS ----
+  function renderMisTurnos(config, turnos){
+    var html='<div class="stack" style="margin-bottom:18px;"><span class="eyebrow">Autogestión</span><h1 style="font-size:1.6rem;">Mis turnos</h1><p class="lede">Ingresá el código que te dimos al reservar y tu teléfono para buscar tu turno.</p></div>';
+    html += '<div class="card"><form id="buscar-form" class="row" style="align-items:flex-end;">'+
+      '<div class="field" style="flex:1;min-width:140px;"><label>Código</label><input type="text" id="b-codigo" required style="text-transform:uppercase;"></div>'+
+      '<div class="field" style="flex:1;min-width:140px;"><label>Teléfono</label><input type="tel" id="b-telefono" required></div>'+
+      '<button class="btn btn-primary" type="submit">Buscar</button></form></div>';
+    if(misTurnosResult!==null){
+      if(misTurnosResult.length===0) html += '<div class="card"><p class="empty-note">No encontramos ningún turno con esos datos.</p></div>';
+      else html += misTurnosResult.map(function(t){ return turnoCard(t); }).join('');
+    }
+    app.innerHTML = html;
+    document.getElementById('buscar-form').addEventListener('submit', function(e){
+      e.preventDefault();
+      var codigo=val('b-codigo').trim().toUpperCase(), tel=onlyDigits(val('b-telefono'));
+      var all=turnosArray();
+      misTurnosResult = all.filter(function(t){ return t.codigo===codigo && tel.length>=6 && onlyDigits(t.telefono).slice(-8)===tel.slice(-8); });
+      render();
+    });
+    app.querySelectorAll('[data-action=cancelar]').forEach(function(b){ b.addEventListener('click', function(){ accionTurno(b.getAttribute('data-codigo'),'cancelado'); }); });
+    app.querySelectorAll('[data-action=reprogramar]').forEach(function(b){
+      b.addEventListener('click', function(){
+        reprogramCodigo = b.getAttribute('data-codigo');
+        view='reservar'; render();
+      });
+    });
+  }
+
+  function turnoCard(t){
+    var pillClass = t.estado==='reservado'?'pill-good':t.estado==='cancelado'?'pill-critical':t.estado==='reprogramado'?'pill-neutral':'pill-warning';
+    var acciones='';
+    if(t.estado==='reservado'){
+      acciones='<div class="row" style="margin-top:12px;">'+
+        '<button class="btn btn-ghost btn-sm" data-action="reprogramar" data-codigo="'+t.codigo+'">Reprogramar</button>'+
+        '<button class="btn btn-danger btn-sm" data-action="cancelar" data-codigo="'+t.codigo+'">Cancelar turno</button></div>';
+    }
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;">'+
+      '<h3 style="font-size:1.1rem;">'+fmtDateLong(t.fecha)+' · '+t.hora+'</h3><span class="pill '+pillClass+'">'+t.estado+'</span></div>'+
+      '<dl class="kv" style="margin-top:10px;"><dt>Código</dt><dd class="num">'+t.codigo+'</dd><dt>Nombre</dt><dd>'+esc(t.nombre)+'</dd></dl>'+
+      acciones+'</div>';
+  }
+
+  function accionTurno(codigo, nuevoEstado){
+    if(nuevoEstado==='cancelado' && !confirm('¿Cancelar este turno?')) return;
+    busy=true;
+    dbPatch('turnos/'+codigo, {estado:nuevoEstado}).then(function(){
+      busy=false;
+      if(state.turnos[codigo]) state.turnos[codigo].estado = nuevoEstado;
+      if(misTurnosResult) misTurnosResult = misTurnosResult.map(function(t){ if(t.codigo===codigo) t.estado=nuevoEstado; return t; });
+      render();
+    }).catch(function(err){ busy=false; alert(writeErrorMessage(err)); });
+  }
+
+  // ---- ADMIN ----
+  function renderAdmin(config, turnos){
+    if(!adminUnlocked){ renderAdminLogin(config); return; }
+    var html='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:18px;">'+
+      '<div><span class="eyebrow">Administración</span><h1 style="font-size:1.6rem;">Panel de '+esc(config.nombre)+'</h1></div>'+
+      '<button class="btn btn-ghost btn-sm" id="admin-logout">Cerrar</button></div>';
+    html += '<nav class="tabs" style="display:inline-flex;margin-bottom:18px;">'+
+      ['resumen','turnos','config','compartir'].map(function(t){
+        var labels={resumen:'Resumen',turnos:'Todos los turnos',config:'Configuración',compartir:'Compartir'};
+        return '<button data-atab="'+t+'" class="'+(adminTab===t?'active':'')+'">'+labels[t]+'</button>';
+      }).join('')+'</nav>';
+    app.innerHTML = html+'<div id="admin-body"></div>';
+    app.querySelectorAll('[data-atab]').forEach(function(b){ b.addEventListener('click', function(){ adminTab=b.getAttribute('data-atab'); render(); }); });
+    document.getElementById('admin-logout').addEventListener('click', function(){
+      adminUnlocked=false; try{sessionStorage.removeItem('agenda_admin_ok');}catch(e){}
+      view='reservar'; render();
+    });
+    var body=document.getElementById('admin-body');
+    if(adminTab==='resumen') renderAdminResumen(body, config, turnos);
+    else if(adminTab==='turnos') renderAdminTabla(body, config, turnos);
+    else if(adminTab==='config') renderAdminConfig(body, config);
+    else renderAdminCompartir(body, config);
+  }
+
+  function renderAdminLogin(config){
+    app.innerHTML = '<div class="wrap-narrow" style="padding-left:0;padding-right:0;"><div class="card">'+
+      '<h2 style="margin-bottom:12px;">Acceso de administración</h2>'+
+      '<form id="pin-form" class="stack"><div class="field"><label>PIN</label><input type="password" id="p-pin" inputmode="numeric" autofocus></div>'+
+      '<button class="btn btn-primary btn-block" type="submit">Entrar</button></form></div></div>';
+    document.getElementById('pin-form').addEventListener('submit', function(e){
+      e.preventDefault();
+      if(val('p-pin')===config.pin && config.pin!==''){
+        adminUnlocked=true; try{sessionStorage.setItem('agenda_admin_ok','1');}catch(err){}
+        adminTab='resumen'; render();
+      } else alert('PIN incorrecto.');
+    });
+  }
+
+  function renderAdminResumen(body, config, turnos){
+    var hoy=todayStr();
+    var proximos = turnos.filter(function(t){ return t.estado==='reservado' && t.fecha>=hoy; }).slice(0,12);
+    var pendSena = turnos.filter(function(t){ return t.estado==='reservado' && config.sena && t.senapagada!=='si'; }).length;
+    body.innerHTML = '<div class="row" style="margin-bottom:16px;">'+
+      statTile('Próximos turnos', proximos.length)+statTile('Total activo', turnos.filter(function(t){return t.estado==='reservado';}).length)+
+      (config.sena?statTile('Señas pendientes', pendSena):'')+'</div>'+
+      '<div class="stack">'+(proximos.length? proximos.map(function(t){return turnoAdminRow(t,config);}).join('') : '<div class="card"><p class="empty-note">No hay próximos turnos.</p></div>')+'</div>';
+    bindAdminActions(body);
+  }
+  function statTile(label,value){ return '<div class="card" style="flex:1;min-width:130px;"><div class="eyebrow">'+label+'</div><div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:600;margin-top:6px;">'+value+'</div></div>'; }
+  function turnoAdminRow(t, config){
+    var pillClass = t.estado==='reservado'?'pill-good':t.estado==='cancelado'?'pill-critical':t.estado==='atendido'?'pill-neutral':'pill-warning';
+    var senaBtn = (config.sena && t.estado==='reservado') ? ('<button class="btn btn-ghost btn-sm" data-aaction="sena" data-codigo="'+t.codigo+'">'+(t.senapagada==='si'?'✓ Seña pagada':'Marcar seña pagada')+'</button>') : '';
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start;">'+
+      '<div><strong>'+fmtDateLong(t.fecha)+' · '+t.hora+'</strong><div class="empty-note" style="font-style:normal;">'+esc(t.nombre)+' · '+esc(t.telefono)+(t.motivo?(' · '+esc(t.motivo)):'')+'</div></div>'+
+      '<span class="pill '+pillClass+'">'+t.estado+'</span></div>'+
+      '<div class="row" style="margin-top:10px;">'+
+      (t.estado==='reservado' ? '<button class="btn btn-ghost btn-sm" data-aaction="atendido" data-codigo="'+t.codigo+'">Marcar atendido</button>' : '')+
+      senaBtn+
+      (t.estado==='reservado' ? '<button class="btn btn-danger btn-sm" data-aaction="cancelar" data-codigo="'+t.codigo+'">Cancelar</button>' : '')+
+      '</div></div>';
+  }
+  function renderAdminTabla(body, config, turnos){
+    body.innerHTML = '<div class="card table-scroll"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Paciente</th><th>Teléfono</th><th>Estado</th><th>Seña</th><th></th></tr></thead><tbody>'+
+      turnos.map(function(t){
+        return '<tr><td>'+fmtDateShort(t.fecha)+'</td><td class="num">'+t.hora+'</td><td>'+esc(t.nombre)+'</td><td class="num">'+esc(t.telefono)+'</td>'+
+        '<td><span class="pill '+(t.estado==='reservado'?'pill-good':t.estado==='cancelado'?'pill-critical':'pill-neutral')+'">'+t.estado+'</span></td>'+
+        '<td>'+(config.sena? (t.senapagada==='si'?'✓':'—') : '–')+'</td>'+
+        '<td>'+(t.estado==='reservado'?('<button class="btn btn-danger btn-sm" data-aaction="cancelar" data-codigo="'+t.codigo+'">Cancelar</button>'):'')+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+    bindAdminActions(body);
+  }
+  function bindAdminActions(body){
+    body.querySelectorAll('[data-aaction]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var action=b.getAttribute('data-aaction'), codigo=b.getAttribute('data-codigo');
+        if(action==='cancelar' && !confirm('¿Cancelar este turno?')) return;
+        var patch={};
+        if(action==='cancelar') patch.estado='cancelado';
+        if(action==='atendido') patch.estado='atendido';
+        if(action==='sena') patch.senapagada = (state.turnos[codigo]&&state.turnos[codigo].senapagada==='si')?'no':'si';
+        busy=true;
+        dbPatch('turnos/'+codigo, patch).then(function(){
+          busy=false;
+          if(state.turnos[codigo]) Object.assign(state.turnos[codigo], patch);
+          render();
+        }).catch(function(err){ busy=false; alert(writeErrorMessage(err)); });
+      });
+    });
+  }
+  function renderAdminConfig(body, config){
+    body.innerHTML = '<div class="card"><form id="config-form" class="stack">'+configFormFields(config,false)+'<button class="btn btn-primary" type="submit">Guardar cambios</button></form></div>';
+    bindConfigForm('config-form', config, false);
+  }
+  function renderAdminCompartir(body, config){
+    var link = window.location.href;
+    body.innerHTML = '<div class="card stack"><h3>Link para tus pacientes</h3>'+
+      '<p class="lede">Compartí este mismo link (la dirección donde publicaste el archivo).</p>'+
+      '<div class="row"><input type="text" readonly value="'+esc(link)+'" style="flex:1;min-width:200px;font-family:var(--font-mono);font-size:0.8rem;"><button class="btn btn-ghost" id="copy-link">Copiar</button></div>'+
+      '<div class="row" style="align-items:center;gap:8px;"><span class="dot '+(connectionOk?'dot-good':'dot-bad')+'"></span><span class="empty-note">'+(connectionOk?'Conectado a la base de datos':'Sin conexión con la base de datos')+'</span></div>'+
+      '</div>';
+    document.getElementById('copy-link').addEventListener('click', function(){
+      navigator.clipboard && navigator.clipboard.writeText(link).then(function(){
+        var b=document.getElementById('copy-link'); b.textContent='¡Copiado!'; setTimeout(function(){b.textContent='Copiar';},1500);
+      });
+    });
+  }
+
+  // ---------- nav ----------
+  document.getElementById('tabs').addEventListener('click', function(e){
+    var btn=e.target.closest('button[data-nav]'); if(!btn) return;
+    var t=btn.getAttribute('data-nav');
+    misTurnosResult=null;
+    if(t!=='reservar') reprogramCodigo=null;
+    setView(t);
+  });
+
+  loadAll();
+})();
+</script>
+</body>
+</html>
