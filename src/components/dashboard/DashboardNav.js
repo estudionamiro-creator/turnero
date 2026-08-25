@@ -33,6 +33,9 @@ export default function DashboardNav({ professional, userEmail }) {
               <Link href="/dashboard" className={linkClass("/dashboard")}>
                 Agenda
               </Link>
+              <Link href="/dashboard/pacientes" className={linkClass("/dashboard/pacientes")}>
+                Pacientes
+              </Link>
               <Link
                 href="/dashboard/configuracion"
                 className={linkClass("/dashboard/configuracion")}

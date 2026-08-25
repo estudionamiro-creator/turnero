@@ -49,13 +49,20 @@ export default function AppointmentModal({ appointment, onClose, onUpdated }) {
               {appointment.patient_name}
             </h3>
           </div>
-          <span
-            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${
-              ESTADO_COLORS[appointment.status] || ""
-            }`}
-          >
-            {ESTADO_LABELS[appointment.status] || appointment.status}
-          </span>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                ESTADO_COLORS[appointment.status] || ""
+              }`}
+            >
+              {ESTADO_LABELS[appointment.status] || appointment.status}
+            </span>
+            {appointment.is_urgent && (
+              <span className="rounded-full border border-red-300 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                🔴 Urgente
+              </span>
+            )}
+          </div>
         </div>
 
         <p className="mt-3 text-ink/80">{formatDateTime(appointment.start_at)}</p>
@@ -134,6 +141,15 @@ export default function AppointmentModal({ appointment, onClose, onUpdated }) {
               className="btn btn-outline"
             >
               Marcar sena pagada
+            </button>
+          )}
+          {isActive && (
+            <button
+              disabled={loading}
+              onClick={() => updateStatus({ is_urgent: !appointment.is_urgent })}
+              className="btn btn-outline"
+            >
+              {appointment.is_urgent ? "Quitar urgente" : "Marcar urgente"}
             </button>
           )}
         </div>

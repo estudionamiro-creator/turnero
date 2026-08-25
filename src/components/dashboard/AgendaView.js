@@ -12,6 +12,8 @@ import {
 } from "@/lib/dates";
 import { ESTADO_LABELS } from "@/lib/utils";
 import AppointmentModal from "@/components/dashboard/AppointmentModal";
+import NewAppointmentModal from "@/components/dashboard/NewAppointmentModal";
+import { exportAppointmentsToExcel } from "@/lib/exportExcel";
 
 const HOUR_HEIGHT = 56; // px por hora
 
@@ -36,6 +38,10 @@ export default function AgendaView({ professional }) {
   const [error, setError] = useState("");
   const [bounds, setBounds] = useState({ startHour: 8, endHour: 20 });
   const [selected, setSelected] = useState(null);
+  const [showNew, setShowNew] = useState(false);
+  const [exportDate, setExportDate] = useState(today);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   const weekDates = useMemo(() => getWeekDates(today, weekOffset), [today, weekOffset]);
 
@@ -110,6 +116,38 @@ export default function AgendaView({ professional }) {
     setSelected(updated);
   }
 
+  function handleCreated(created) {
+    setAppointments((prev) => [...prev, created]);
+    setShowNew(false);
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError("");
+    const fromIso = arDateTimeToIso(exportDate, "00:00:00");
+    const toIso = arDateTimeToIso(exportDate, "23:59:59");
+
+    const { data, error: fetchError } = await supabase
+      .from("appointments")
+      .select("*")
+      .eq("professional_id", professional.id)
+      .gte("start_at", fromIso)
+      .lte("start_at", toIso)
+      .order("start_at", { ascending: true });
+
+    setExporting(false);
+
+    if (fetchError) {
+      setExportError("No pudimos exportar los turnos de ese dia.");
+      return;
+    }
+    if (!data || data.length === 0) {
+      setExportError("No hay turnos cargados para ese dia.");
+      return;
+    }
+    exportAppointmentsToExcel(data, { fileName: `turnos-${exportDate}.xlsx` });
+  }
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -124,10 +162,29 @@ export default function AgendaView({ professional }) {
             Semana siguiente →
           </button>
         </div>
-        <p className="text-sm font-semibold text-ink/70">
-          {weekDates[0].dayNum}/{weekDates[0].dateKey.split("-")[1]} al {weekDates[6].dayNum}/
-          {weekDates[6].dateKey.split("-")[1]}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-ink/70">
+            {weekDates[0].dayNum}/{weekDates[0].dateKey.split("-")[1]} al {weekDates[6].dayNum}/
+            {weekDates[6].dateKey.split("-")[1]}
+          </p>
+          <button onClick={() => setShowNew(true)} className="btn btn-primary px-3 py-1.5">
+            + Agregar turno
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-ink/10 bg-white/60 px-3 py-2">
+        <span className="text-sm font-medium text-ink/60">Exportar turnos del dia:</span>
+        <input
+          type="date"
+          value={exportDate}
+          onChange={(e) => setExportDate(e.target.value)}
+          className="input w-auto py-1"
+        />
+        <button onClick={handleExport} disabled={exporting} className="btn btn-outline px-3 py-1.5">
+          {exporting ? "Exportando..." : "⬇ Exportar a Excel"}
+        </button>
+        {exportError && <span className="text-sm text-red-600">{exportError}</span>}
       </div>
 
       {error && (
@@ -200,9 +257,12 @@ export default function AgendaView({ professional }) {
                         style={{ top, height }}
                         className={`absolute left-1 right-1 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] shadow-sm transition hover:z-10 hover:shadow-md ${
                           STATUS_STYLES[a.status] || "border-ink/10 bg-white"
-                        }`}
+                        } ${a.is_urgent ? "ring-2 ring-red-500 ring-offset-1" : ""}`}
                       >
-                        <p className="font-semibold leading-tight">{formatTime(a.start_at)}</p>
+                        <p className="flex items-center gap-1 font-semibold leading-tight">
+                          {a.is_urgent && <span title="Urgente">🔴</span>}
+                          {formatTime(a.start_at)}
+                        </p>
                         <p className="truncate leading-tight">{a.patient_name}</p>
                       </button>
                     );
@@ -229,6 +289,10 @@ export default function AgendaView({ professional }) {
             {label}
           </span>
         ))}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full border-2 border-red-500" />
+          Urgente
+        </span>
       </div>
 
       {selected && (
@@ -236,6 +300,14 @@ export default function AgendaView({ professional }) {
           appointment={selected}
           onClose={() => setSelected(null)}
           onUpdated={handleUpdated}
+        />
+      )}
+
+      {showNew && (
+        <NewAppointmentModal
+          professional={professional}
+          onClose={() => setShowNew(false)}
+          onCreated={handleCreated}
         />
       )}
     </div>

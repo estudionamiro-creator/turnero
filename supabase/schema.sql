@@ -112,10 +112,15 @@ create table if not exists public.appointments (
   payment_status    payment_status_type not null default 'no_aplica',
   code              text not null unique,
   hold_expires_at   timestamptz,
+  is_urgent         boolean not null default false,
   created_at        timestamptz not null default now(),
   constraint appointment_time_order check (end_at > start_at),
   constraint code_format check (code ~ '^[A-Z0-9]{6}$')
 );
+
+-- Por si esta migracion corre sobre una base ya existente (creada antes de
+-- que existiera esta columna): la agrega si todavia no esta.
+alter table public.appointments add column if not exists is_urgent boolean not null default false;
 
 comment on table public.appointments is 'Turnos. El acceso publico (pacientes) es siempre via funciones RPC SECURITY DEFINER, nunca directo.';
 
@@ -128,6 +133,46 @@ create index if not exists appointments_professional_idx on public.appointments 
 create index if not exists appointments_code_idx on public.appointments (code);
 create index if not exists weekly_availability_professional_idx on public.weekly_availability (professional_id, day_of_week);
 create index if not exists schedule_exceptions_professional_idx on public.schedule_exceptions (professional_id, date);
+
+-- Ficha de paciente: notas propias del profesional sobre un paciente
+-- (identificado por telefono), para saber si es nuevo o habitual y guardar
+-- observaciones. Se completa/actualiza a mano desde /dashboard/pacientes;
+-- el conteo de "nuevo" vs "habitual" en si se calcula a partir de la
+-- cantidad de turnos en `appointments`, no hace falta guardarlo aca.
+create table if not exists public.patients (
+  id               uuid primary key default gen_random_uuid(),
+  professional_id  uuid not null references public.professionals (id) on delete cascade,
+  phone            text not null,
+  name             text,
+  notes            text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  constraint patients_professional_phone_unique unique (professional_id, phone)
+);
+
+comment on table public.patients is 'Ficha de paciente por profesional (notas, no clinicas obligatorias). El historial de turnos vive en appointments.';
+
+create index if not exists patients_professional_idx on public.patients (professional_id);
+
+alter table public.patients enable row level security;
+
+drop policy if exists "patients_all_own" on public.patients;
+create policy "patients_all_own"
+  on public.patients for all
+  using (
+    exists (
+      select 1 from public.professionals p
+      where p.id = patients.professional_id
+        and p.user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.professionals p
+      where p.id = patients.professional_id
+        and p.user_id = auth.uid()
+    )
+  );
 
 -- -----------------------------------------------------------------------------
 -- 3) Row Level Security
@@ -496,6 +541,124 @@ $$;
 
 revoke all on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean) from public;
 grant execute on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean) to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- create_manual_appointment: el PROFESIONAL carga un turno el mismo desde su
+-- panel (ej: alguien que llama por telefono, o un caso urgente que quiere
+-- meter en su agenda). A diferencia de book_appointment, no valida contra la
+-- disponibilidad semanal ni contra dias bloqueados (el profesional puede
+-- forzar un horario si asi lo necesita), pero SI valida que no se pise con
+-- otro turno activo. El profesional_id se toma de auth.uid(), nunca del
+-- parametro del cliente, para que nadie pueda cargar turnos en la agenda de
+-- otro profesional.
+-- -----------------------------------------------------------------------------
+create or replace function public.create_manual_appointment(
+  p_start_at timestamptz,
+  p_patient_name text,
+  p_patient_phone text,
+  p_patient_email text default null,
+  p_obra_social text default null,
+  p_numero_orden text default null,
+  p_motivo text default null,
+  p_is_particular boolean default true,
+  p_is_urgent boolean default false,
+  p_end_at timestamptz default null
+)
+returns public.appointments
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_professional  public.professionals%rowtype;
+  v_end_at        timestamptz;
+  v_overlaps      boolean;
+  v_code          text;
+  v_attempt       int := 0;
+  v_appointment   public.appointments%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Debes iniciar sesion.';
+  end if;
+
+  select * into v_professional
+  from public.professionals
+  where user_id = auth.uid();
+
+  if v_professional.id is null then
+    raise exception 'No encontramos tu perfil de profesional.';
+  end if;
+
+  if coalesce(btrim(p_patient_name), '') = '' then
+    raise exception 'El nombre del paciente es obligatorio.';
+  end if;
+  if coalesce(btrim(p_patient_phone), '') = '' then
+    raise exception 'El telefono del paciente es obligatorio.';
+  end if;
+  if p_start_at is null then
+    raise exception 'El horario es obligatorio.';
+  end if;
+
+  v_end_at := coalesce(p_end_at, p_start_at + (v_professional.slot_duration_minutes || ' minutes')::interval);
+  if v_end_at <= p_start_at then
+    raise exception 'El horario de fin debe ser posterior al de inicio.';
+  end if;
+
+  -- No debe superponerse con otro turno activo del mismo profesional.
+  select exists (
+    select 1 from public.appointments a
+    where a.professional_id = v_professional.id
+      and a.status in ('reservado', 'reprogramado')
+      and a.start_at < v_end_at
+      and a.end_at > p_start_at
+  ) into v_overlaps;
+
+  if v_overlaps then
+    raise exception 'Ya tenes otro turno cargado en ese horario.';
+  end if;
+
+  loop
+    v_attempt := v_attempt + 1;
+    v_code := public._generate_appointment_code();
+
+    begin
+      insert into public.appointments (
+        professional_id, patient_name, patient_phone, patient_email,
+        obra_social, numero_orden, motivo, is_particular,
+        start_at, end_at, status, payment_status, code, is_urgent
+      ) values (
+        v_professional.id, btrim(p_patient_name), btrim(p_patient_phone), nullif(btrim(p_patient_email), ''),
+        nullif(btrim(p_obra_social), ''), nullif(btrim(p_numero_orden), ''), nullif(btrim(p_motivo), ''),
+        coalesce(p_is_particular, true), p_start_at, v_end_at, 'reservado', 'no_aplica', v_code,
+        coalesce(p_is_urgent, false)
+      )
+      returning * into v_appointment;
+
+      exit; -- insercion exitosa
+    exception
+      when unique_violation then
+        if v_attempt >= 10 then
+          raise exception 'No pudimos generar un codigo de turno. Intenta de nuevo.';
+        end if;
+        if exists (
+          select 1 from public.appointments a
+          where a.professional_id = v_professional.id
+            and a.status in ('reservado', 'reprogramado')
+            and a.start_at < v_end_at
+            and a.end_at > p_start_at
+        ) then
+          raise exception 'Ya tenes otro turno cargado en ese horario.';
+        end if;
+        -- si no, fue colision de codigo: reintentar con uno nuevo
+    end;
+  end loop;
+
+  return v_appointment;
+end;
+$$;
+
+revoke all on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz) from public;
+grant execute on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- get_appointment_by_code: consulta publica de "Mis turnos".
