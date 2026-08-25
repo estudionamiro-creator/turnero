@@ -66,6 +66,7 @@ create table if not exists public.professionals (
   form_orden             boolean not null default false,
   form_dni               boolean not null default true,
   custom_field_label     text,
+  mp_connected           boolean not null default false,
   created_at             timestamptz not null default now(),
   constraint slug_format check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   constraint deposit_percent_range check (deposit_percent >= 0 and deposit_percent <= 100),
@@ -129,6 +130,42 @@ alter table public.appointments add column if not exists patient_dni text;
 alter table public.appointments add column if not exists custom_field_value text;
 alter table public.professionals add column if not exists form_dni boolean not null default true;
 alter table public.professionals add column if not exists custom_field_label text;
+alter table public.professionals add column if not exists mp_connected boolean not null default false;
+
+-- Credenciales de Mercado Pago por profesional. Se guarda el access_token
+-- (secreto) para poder crear preferencias de pago y consultar pagos server-
+-- side (Route Handlers de Next.js, nunca desde el navegador). Es una tabla
+-- APARTE de `professionals` a proposito: `professionals` tiene lectura
+-- publica (la pagina del consultorio la necesita), y esta tabla NO debe
+-- tener NUNCA una politica de lectura publica.
+create table if not exists public.professional_payment_credentials (
+  professional_id  uuid primary key references public.professionals (id) on delete cascade,
+  mp_access_token  text not null,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+comment on table public.professional_payment_credentials is 'Credenciales de pago (Mercado Pago) por profesional. Sin lectura publica: solo el dueno (RLS) y las Route Handlers via service_role.';
+
+alter table public.professional_payment_credentials enable row level security;
+
+drop policy if exists "payment_credentials_all_own" on public.professional_payment_credentials;
+create policy "payment_credentials_all_own"
+  on public.professional_payment_credentials for all
+  using (
+    exists (
+      select 1 from public.professionals p
+      where p.id = professional_payment_credentials.professional_id
+        and p.user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.professionals p
+      where p.id = professional_payment_credentials.professional_id
+        and p.user_id = auth.uid()
+    )
+  );
 
 comment on table public.appointments is 'Turnos. El acceso publico (pacientes) es siempre via funciones RPC SECURITY DEFINER, nunca directo.';
 

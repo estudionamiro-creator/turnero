@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import GeneralForm from "@/components/dashboard/GeneralForm";
 import AvailabilityEditor from "@/components/dashboard/AvailabilityEditor";
 import ExceptionsEditor from "@/components/dashboard/ExceptionsEditor";
+import MercadoPagoForm from "@/components/dashboard/MercadoPagoForm";
 
 export default async function ConfiguracionPage() {
   const supabase = createClient();
@@ -42,6 +43,7 @@ export default async function ConfiguracionPage() {
       </div>
 
       <GeneralForm professional={professional} />
+      <MercadoPagoForm professional={professional} />
       <AvailabilityEditor professionalId={professional.id} initialAvailability={availability || []} />
       <ExceptionsEditor professionalId={professional.id} initialExceptions={exceptions || []} />
     </div>

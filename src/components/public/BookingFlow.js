@@ -40,6 +40,8 @@ export default function BookingFlow({ professional }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [confirmedAppointment, setConfirmedAppointment] = useState(null);
+  const [mpLoading, setMpLoading] = useState(false);
+  const [mpError, setMpError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -154,6 +156,29 @@ export default function BookingFlow({ professional }) {
     setStep("done");
   }
 
+  async function handlePayWithMp() {
+    if (!confirmedAppointment) return;
+    setMpLoading(true);
+    setMpError("");
+    try {
+      const res = await fetch("/api/mercadopago/create-preference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: confirmedAppointment.code }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.init_point) {
+        setMpError(data?.error || "No pudimos generar el link de pago.");
+        setMpLoading(false);
+        return;
+      }
+      window.location.href = data.init_point;
+    } catch {
+      setMpError("No pudimos conectar con Mercado Pago. Intenta de nuevo.");
+      setMpLoading(false);
+    }
+  }
+
   function handleDownloadIcs() {
     if (!confirmedAppointment) return;
     downloadIcs({
@@ -195,11 +220,26 @@ export default function BookingFlow({ professional }) {
           <div className="mx-auto mt-5 max-w-md rounded-lg border border-clay-200 bg-clay-50 px-4 py-3 text-left text-sm text-clay-800">
             <p className="font-semibold">Recorda sena tu turno</p>
             <p className="mt-1">
-              Para confirmar definitivamente, transferi la sena a{" "}
+              {professional.mp_connected
+                ? "Pagala con Mercado Pago o transferi a"
+                : "Para confirmar definitivamente, transferi la sena a"}{" "}
               <strong>{professional.deposit_alias}</strong> dentro de las proximas{" "}
               {professional.deposit_window_hours} horas. Si no se recibe el pago en
               ese plazo, el turno se libera automaticamente.
             </p>
+            {professional.mp_connected && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePayWithMp}
+                  disabled={mpLoading}
+                  className="btn btn-primary mt-3 w-full"
+                >
+                  {mpLoading ? "Generando link..." : "💳 Pagar sena con Mercado Pago"}
+                </button>
+                {mpError && <p className="mt-2 text-xs text-red-600">{mpError}</p>}
+              </>
+            )}
           </div>
         )}
 
