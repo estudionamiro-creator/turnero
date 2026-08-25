@@ -15,6 +15,7 @@ async function getProfessional(slug) {
       "id, slug, name, specialty, photo_url, modality, address, whatsapp, instagram, price, deposit_percent, deposit_alias, deposit_window_hours, slot_duration_minutes, form_email, form_obra_social, form_motivo, form_orden, form_dni, custom_field_label, mp_connected"
     )
     .eq("slug", slug)
+    .eq("status", "aprobado")
     .maybeSingle();
 
   if (error || !data) return null;

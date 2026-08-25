@@ -132,6 +132,32 @@ alter table public.professionals add column if not exists form_dni boolean not n
 alter table public.professionals add column if not exists custom_field_label text;
 alter table public.professionals add column if not exists mp_connected boolean not null default false;
 
+-- Aprobacion manual de profesionales: quien se registra en /signup queda
+-- "pendiente" hasta que vos lo apruebes desde /admin. Mientras esta
+-- pendiente (o si lo rechazas), su pagina publica no se muestra y no puede
+-- reservarse ni cargar disponibilidad para el.
+alter table public.professionals add column if not exists status text not null default 'pendiente';
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'professionals_status_check'
+  ) then
+    alter table public.professionals
+      add constraint professionals_status_check check (status in ('pendiente', 'aprobado', 'rechazado'));
+  end if;
+end $$;
+
+-- "Se le perdona" el paso de aprobacion a cualquier profesional que ya
+-- existiera ANTES de esta migracion (ya estaba andando en produccion, no
+-- tiene sentido bloquearlo ahora). El corte es una fecha fija: si volves a
+-- correr este archivo mas adelante, un profesional pendiente NUEVO (creado
+-- despues de esa fecha) no se va a auto-aprobar por accidente.
+update public.professionals
+set status = 'aprobado'
+where status = 'pendiente'
+  and created_at < '2026-08-25T19:24:01Z';
+
 -- Credenciales de Mercado Pago por profesional. Se guarda el access_token
 -- (secreto) para poder crear preferencias de pago y consultar pagos server-
 -- side (Route Handlers de Next.js, nunca desde el navegador). Es una tabla
@@ -387,13 +413,18 @@ set search_path = public
 as $$
 declare
   v_slot_minutes int;
+  v_status       text;
 begin
-  select slot_duration_minutes into v_slot_minutes
+  select slot_duration_minutes, status into v_slot_minutes, v_status
   from public.professionals
   where id = p_professional_id;
 
   if v_slot_minutes is null then
     return; -- profesional inexistente: no hay horarios
+  end if;
+
+  if v_status is distinct from 'aprobado' then
+    return; -- profesional pendiente o rechazado: no se muestra disponibilidad
   end if;
 
   return query
@@ -496,6 +527,10 @@ begin
 
   if v_professional.id is null then
     raise exception 'El profesional no existe.';
+  end if;
+
+  if v_professional.status is distinct from 'aprobado' then
+    raise exception 'Este consultorio todavia no esta habilitado para recibir turnos.';
   end if;
 
   v_end_at := p_start_at + (v_professional.slot_duration_minutes || ' minutes')::interval;
