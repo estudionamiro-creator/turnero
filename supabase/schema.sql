@@ -568,6 +568,10 @@ grant execute on function public.book_appointment(uuid, timestamptz, text, text,
 -- parametro del cliente, para que nadie pueda cargar turnos en la agenda de
 -- otro profesional.
 -- -----------------------------------------------------------------------------
+-- Se dropea primero por si esta version anterior (10 parametros, sin DNI ni
+-- campo personalizado) ya existe en tu base.
+drop function if exists public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz);
+
 create or replace function public.create_manual_appointment(
   p_start_at timestamptz,
   p_patient_name text,
