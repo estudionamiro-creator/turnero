@@ -72,6 +72,12 @@ export default function AppointmentModal({ appointment, onClose, onUpdated }) {
             <dt className="text-ink/50">Telefono</dt>
             <dd className="font-medium text-ink">{appointment.patient_phone}</dd>
           </div>
+          {appointment.patient_dni && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink/50">DNI</dt>
+              <dd className="font-medium text-ink">{appointment.patient_dni}</dd>
+            </div>
+          )}
           {appointment.patient_email && (
             <div className="flex justify-between gap-3">
               <dt className="text-ink/50">Email</dt>
@@ -96,6 +102,12 @@ export default function AppointmentModal({ appointment, onClose, onUpdated }) {
             <div className="flex justify-between gap-3">
               <dt className="text-ink/50">Motivo</dt>
               <dd className="text-right font-medium text-ink">{appointment.motivo}</dd>
+            </div>
+          )}
+          {appointment.custom_field_value && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink/50">Dato adicional</dt>
+              <dd className="text-right font-medium text-ink">{appointment.custom_field_value}</dd>
             </div>
           )}
           {hasDeposit && (

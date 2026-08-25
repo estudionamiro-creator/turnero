@@ -30,10 +30,12 @@ export default function BookingFlow({ professional }) {
     patient_name: "",
     patient_phone: "",
     patient_email: "",
+    patient_dni: "",
     hasObraSocial: false,
     obra_social: "",
     numero_orden: "",
     motivo: "",
+    custom_field_value: "",
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -105,6 +107,10 @@ export default function BookingFlow({ professional }) {
       setSubmitError("Nombre y telefono son obligatorios.");
       return;
     }
+    if (professional.form_dni && !formValues.patient_dni.trim()) {
+      setSubmitError("El DNI es obligatorio.");
+      return;
+    }
 
     setSubmitting(true);
     const { data, error } = await supabase.rpc("book_appointment", {
@@ -113,6 +119,7 @@ export default function BookingFlow({ professional }) {
       p_patient_name: formValues.patient_name.trim(),
       p_patient_phone: formValues.patient_phone.trim(),
       p_patient_email: professional.form_email ? formValues.patient_email.trim() || null : null,
+      p_patient_dni: professional.form_dni ? formValues.patient_dni.trim() || null : null,
       p_obra_social:
         professional.form_obra_social && formValues.hasObraSocial
           ? formValues.obra_social.trim() || null
@@ -124,6 +131,9 @@ export default function BookingFlow({ professional }) {
           ? formValues.numero_orden.trim() || null
           : null,
       p_motivo: professional.form_motivo ? formValues.motivo.trim() || null : null,
+      p_custom_field_value: professional.custom_field_label
+        ? formValues.custom_field_value.trim() || null
+        : null,
       p_is_particular: !formValues.hasObraSocial,
     });
 
@@ -319,6 +329,19 @@ export default function BookingFlow({ professional }) {
             />
           </div>
 
+          {professional.form_dni && (
+            <div>
+              <label className="label">DNI *</label>
+              <input
+                type="text"
+                required
+                className="input"
+                value={formValues.patient_dni}
+                onChange={(e) => updateField("patient_dni", e.target.value)}
+              />
+            </div>
+          )}
+
           {professional.form_email && (
             <div>
               <label className="label">Email</label>
@@ -391,6 +414,18 @@ export default function BookingFlow({ professional }) {
                 rows={2}
                 value={formValues.motivo}
                 onChange={(e) => updateField("motivo", e.target.value)}
+              />
+            </div>
+          )}
+
+          {professional.custom_field_label && (
+            <div>
+              <label className="label">{professional.custom_field_label}</label>
+              <input
+                type="text"
+                className="input"
+                value={formValues.custom_field_value}
+                onChange={(e) => updateField("custom_field_value", e.target.value)}
               />
             </div>
           )}

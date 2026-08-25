@@ -33,6 +33,8 @@ export default function GeneralForm({ professional }) {
     form_obra_social: professional.form_obra_social || false,
     form_motivo: professional.form_motivo || false,
     form_orden: professional.form_orden || false,
+    form_dni: professional.form_dni ?? true,
+    custom_field_label: professional.custom_field_label || "",
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -66,6 +68,8 @@ export default function GeneralForm({ professional }) {
       form_obra_social: form.form_obra_social,
       form_motivo: form.form_motivo,
       form_orden: form.form_orden,
+      form_dni: form.form_dni,
+      custom_field_label: form.custom_field_label.trim() || null,
     };
 
     const { error: updateError } = await supabase
@@ -268,6 +272,7 @@ export default function GeneralForm({ professional }) {
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {[
+          ["form_dni", "DNI del paciente"],
           ["form_email", "Email del paciente"],
           ["form_obra_social", "Obra social / particular"],
           ["form_orden", "Numero de orden (si tiene obra social)"],
@@ -285,6 +290,20 @@ export default function GeneralForm({ professional }) {
             {label}
           </label>
         ))}
+      </div>
+
+      <div>
+        <label className="label">Campo adicional para tu especialidad (opcional)</label>
+        <input
+          className="input"
+          placeholder='Ej: "Zona a tratar", "Peso actual", "Motivo del control"...'
+          value={form.custom_field_label}
+          onChange={(e) => update("custom_field_label", e.target.value)}
+        />
+        <p className="mt-1 text-xs text-ink/50">
+          Si completas esto, va a aparecer como un campo mas en el formulario de
+          reserva, con el nombre que le pongas aca. Dejalo vacio si no lo necesitas.
+        </p>
       </div>
 
       <button type="submit" disabled={saving} className="btn btn-accent w-full py-2.5">

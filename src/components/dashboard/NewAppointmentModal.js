@@ -13,9 +13,11 @@ export default function NewAppointmentModal({ professional, onClose, onCreated }
     patient_name: "",
     patient_phone: "",
     patient_email: "",
+    patient_dni: "",
     obra_social: "",
     numero_orden: "",
     motivo: "",
+    custom_field_value: "",
     is_particular: true,
     is_urgent: false,
     date: todayIsoDate(),
@@ -51,9 +53,11 @@ export default function NewAppointmentModal({ professional, onClose, onCreated }
       p_patient_name: form.patient_name.trim(),
       p_patient_phone: form.patient_phone.trim(),
       p_patient_email: form.patient_email.trim() || null,
+      p_patient_dni: form.patient_dni.trim() || null,
       p_obra_social: form.is_particular ? null : form.obra_social.trim() || null,
       p_numero_orden: form.numero_orden.trim() || null,
       p_motivo: form.motivo.trim() || null,
+      p_custom_field_value: form.custom_field_value.trim() || null,
       p_is_particular: form.is_particular,
       p_is_urgent: form.is_urgent,
     });
@@ -129,6 +133,16 @@ export default function NewAppointmentModal({ professional, onClose, onCreated }
           </label>
 
           <label className="block text-sm">
+            <span className="mb-1 block font-medium text-ink/70">DNI (opcional)</span>
+            <input
+              type="text"
+              value={form.patient_dni}
+              onChange={(e) => update("patient_dni", e.target.value)}
+              className="input w-full"
+            />
+          </label>
+
+          <label className="block text-sm">
             <span className="mb-1 block font-medium text-ink/70">Email (opcional)</span>
             <input
               type="email"
@@ -178,6 +192,20 @@ export default function NewAppointmentModal({ professional, onClose, onCreated }
               className="input w-full"
             />
           </label>
+
+          {professional.custom_field_label && (
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-ink/70">
+                {professional.custom_field_label} (opcional)
+              </span>
+              <input
+                type="text"
+                value={form.custom_field_value}
+                onChange={(e) => update("custom_field_value", e.target.value)}
+                className="input w-full"
+              />
+            </label>
+          )}
 
           <label className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
             <input

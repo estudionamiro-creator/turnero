@@ -9,11 +9,13 @@ export function exportAppointmentsToExcel(appointments, { fileName, sheetName = 
     Fecha: formatDateShort(a.start_at),
     Hora: formatTime(a.start_at),
     Paciente: a.patient_name,
+    DNI: a.patient_dni || "",
     Telefono: a.patient_phone,
     Email: a.patient_email || "",
     Cobertura: a.is_particular ? "Particular" : a.obra_social || "Obra social",
     "N. de orden": a.numero_orden || "",
     Motivo: a.motivo || "",
+    "Dato adicional": a.custom_field_value || "",
     Estado: ESTADO_LABELS[a.status] || a.status,
     Sena: PAGO_LABELS[a.payment_status] || a.payment_status,
     Urgente: a.is_urgent ? "Si" : "No",
@@ -25,11 +27,13 @@ export function exportAppointmentsToExcel(appointments, { fileName, sheetName = 
     { wch: 11 }, // Fecha
     { wch: 6 }, // Hora
     { wch: 24 }, // Paciente
+    { wch: 13 }, // DNI
     { wch: 15 }, // Telefono
     { wch: 22 }, // Email
     { wch: 16 }, // Cobertura
     { wch: 12 }, // N. de orden
     { wch: 24 }, // Motivo
+    { wch: 20 }, // Dato adicional
     { wch: 13 }, // Estado
     { wch: 14 }, // Sena
     { wch: 8 }, // Urgente
@@ -48,6 +52,7 @@ export function exportAppointmentsToExcel(appointments, { fileName, sheetName = 
 export function exportPatientsToExcel(patients, { fileName } = {}) {
   const rows = patients.map((p) => ({
     Paciente: p.name || "",
+    DNI: p.dni || "",
     Telefono: p.phone,
     Email: p.email || "",
     "Ultima cobertura": p.lastCoverage || "",
@@ -61,6 +66,7 @@ export function exportPatientsToExcel(patients, { fileName } = {}) {
   const worksheet = XLSX.utils.json_to_sheet(rows);
   worksheet["!cols"] = [
     { wch: 24 },
+    { wch: 13 },
     { wch: 15 },
     { wch: 22 },
     { wch: 16 },

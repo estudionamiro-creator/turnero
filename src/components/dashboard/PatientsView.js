@@ -26,7 +26,9 @@ export default function PatientsView({ professional }) {
         await Promise.all([
           supabase
             .from("appointments")
-            .select("patient_name, patient_phone, patient_email, obra_social, is_particular, status, start_at")
+            .select(
+              "patient_name, patient_phone, patient_email, patient_dni, obra_social, is_particular, status, start_at"
+            )
             .eq("professional_id", professional.id)
             .order("start_at", { ascending: true }),
           supabase.from("patients").select("*").eq("professional_id", professional.id),
@@ -65,6 +67,7 @@ export default function PatientsView({ professional }) {
           phone,
           name: a.patient_name,
           email: a.patient_email || "",
+          dni: a.patient_dni || "",
           lastCoverage: a.is_particular ? "Particular" : a.obra_social || "Obra social",
           visitCount: 0,
           firstVisit: a.start_at,
@@ -72,10 +75,11 @@ export default function PatientsView({ professional }) {
         });
       }
       const entry = map.get(phone);
-      // Los datos mas recientes ganan (nombre, email, cobertura pueden cambiar).
+      // Los datos mas recientes ganan (nombre, email, dni, cobertura pueden cambiar).
       if (new Date(a.start_at) >= new Date(entry.lastVisit)) {
         entry.name = a.patient_name || entry.name;
         entry.email = a.patient_email || entry.email;
+        entry.dni = a.patient_dni || entry.dni;
         entry.lastCoverage = a.is_particular ? "Particular" : a.obra_social || "Obra social";
         entry.lastVisit = a.start_at;
       }
@@ -168,6 +172,7 @@ export default function PatientsView({ professional }) {
                 <p className="font-semibold text-ink">{p.name || "(sin nombre)"}</p>
                 <p className="text-sm text-ink/50">
                   {p.phone} · {p.lastCoverage}
+                  {p.dni && ` · DNI ${p.dni}`}
                 </p>
               </div>
               <div className="flex items-center gap-3 text-sm">

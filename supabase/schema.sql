@@ -64,6 +64,8 @@ create table if not exists public.professionals (
   form_obra_social       boolean not null default false,
   form_motivo            boolean not null default false,
   form_orden             boolean not null default false,
+  form_dni               boolean not null default true,
+  custom_field_label     text,
   created_at             timestamptz not null default now(),
   constraint slug_format check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   constraint deposit_percent_range check (deposit_percent >= 0 and deposit_percent <= 100),
@@ -102,9 +104,11 @@ create table if not exists public.appointments (
   patient_name      text not null,
   patient_phone     text not null,
   patient_email     text,
+  patient_dni       text,
   obra_social       text,
   numero_orden      text,
   motivo            text,
+  custom_field_value text,
   is_particular     boolean not null default true,
   start_at          timestamptz not null,
   end_at            timestamptz not null,
@@ -119,8 +123,12 @@ create table if not exists public.appointments (
 );
 
 -- Por si esta migracion corre sobre una base ya existente (creada antes de
--- que existiera esta columna): la agrega si todavia no esta.
+-- que existieran estas columnas): las agrega si todavia no estan.
 alter table public.appointments add column if not exists is_urgent boolean not null default false;
+alter table public.appointments add column if not exists patient_dni text;
+alter table public.appointments add column if not exists custom_field_value text;
+alter table public.professionals add column if not exists form_dni boolean not null default true;
+alter table public.professionals add column if not exists custom_field_label text;
 
 comment on table public.appointments is 'Turnos. El acceso publico (pacientes) es siempre via funciones RPC SECURITY DEFINER, nunca directo.';
 
@@ -399,6 +407,10 @@ grant execute on function public.get_public_availability(uuid, date, int) to ano
 -- -----------------------------------------------------------------------------
 -- book_appointment: reserva un turno para un paciente (uso publico/anonimo).
 -- -----------------------------------------------------------------------------
+-- Se dropea primero: al agregar parametros nuevos, "create or replace" con una
+-- firma distinta crearia una funcion sobrecargada en vez de reemplazar esta.
+drop function if exists public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean);
+
 create or replace function public.book_appointment(
   p_professional_id uuid,
   p_start_at timestamptz,
@@ -408,7 +420,9 @@ create or replace function public.book_appointment(
   p_obra_social text default null,
   p_numero_orden text default null,
   p_motivo text default null,
-  p_is_particular boolean default true
+  p_is_particular boolean default true,
+  p_patient_dni text default null,
+  p_custom_field_value text default null
 )
 returns public.appointments
 language plpgsql
@@ -505,12 +519,14 @@ begin
 
     begin
       insert into public.appointments (
-        professional_id, patient_name, patient_phone, patient_email,
-        obra_social, numero_orden, motivo, is_particular,
+        professional_id, patient_name, patient_phone, patient_email, patient_dni,
+        obra_social, numero_orden, motivo, custom_field_value, is_particular,
         start_at, end_at, status, payment_status, code, hold_expires_at
       ) values (
         p_professional_id, btrim(p_patient_name), btrim(p_patient_phone), nullif(btrim(p_patient_email), ''),
-        nullif(btrim(p_obra_social), ''), nullif(btrim(p_numero_orden), ''), nullif(btrim(p_motivo), ''), p_is_particular,
+        nullif(btrim(p_patient_dni), ''),
+        nullif(btrim(p_obra_social), ''), nullif(btrim(p_numero_orden), ''), nullif(btrim(p_motivo), ''),
+        nullif(btrim(p_custom_field_value), ''), p_is_particular,
         p_start_at, v_end_at, 'reservado', v_payment_status, v_code, v_hold_expires_at
       )
       returning * into v_appointment;
@@ -539,8 +555,8 @@ begin
 end;
 $$;
 
-revoke all on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean) from public;
-grant execute on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean) to anon, authenticated;
+revoke all on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean, text, text) from public;
+grant execute on function public.book_appointment(uuid, timestamptz, text, text, text, text, text, text, boolean, text, text) to anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- create_manual_appointment: el PROFESIONAL carga un turno el mismo desde su
@@ -562,7 +578,9 @@ create or replace function public.create_manual_appointment(
   p_motivo text default null,
   p_is_particular boolean default true,
   p_is_urgent boolean default false,
-  p_end_at timestamptz default null
+  p_end_at timestamptz default null,
+  p_patient_dni text default null,
+  p_custom_field_value text default null
 )
 returns public.appointments
 language plpgsql
@@ -623,12 +641,14 @@ begin
 
     begin
       insert into public.appointments (
-        professional_id, patient_name, patient_phone, patient_email,
-        obra_social, numero_orden, motivo, is_particular,
+        professional_id, patient_name, patient_phone, patient_email, patient_dni,
+        obra_social, numero_orden, motivo, custom_field_value, is_particular,
         start_at, end_at, status, payment_status, code, is_urgent
       ) values (
         v_professional.id, btrim(p_patient_name), btrim(p_patient_phone), nullif(btrim(p_patient_email), ''),
+        nullif(btrim(p_patient_dni), ''),
         nullif(btrim(p_obra_social), ''), nullif(btrim(p_numero_orden), ''), nullif(btrim(p_motivo), ''),
+        nullif(btrim(p_custom_field_value), ''),
         coalesce(p_is_particular, true), p_start_at, v_end_at, 'reservado', 'no_aplica', v_code,
         coalesce(p_is_urgent, false)
       )
@@ -657,13 +677,17 @@ begin
 end;
 $$;
 
-revoke all on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz) from public;
-grant execute on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz) to authenticated;
+revoke all on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz, text, text) from public;
+grant execute on function public.create_manual_appointment(timestamptz, text, text, text, text, text, text, boolean, boolean, timestamptz, text, text) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- get_appointment_by_code: consulta publica de "Mis turnos".
 -- Aplica expiracion perezosa de la sena si corresponde.
 -- -----------------------------------------------------------------------------
+-- Se dropea primero: cambiar las columnas de "returns table" no se puede
+-- hacer con "create or replace" solo, hace falta borrar la version anterior.
+drop function if exists public.get_appointment_by_code(text);
+
 create or replace function public.get_appointment_by_code(p_code text)
 returns table (
   id                    uuid,
@@ -671,9 +695,11 @@ returns table (
   patient_name          text,
   patient_phone         text,
   patient_email         text,
+  patient_dni           text,
   obra_social           text,
   numero_orden          text,
   motivo                text,
+  custom_field_value    text,
   is_particular         boolean,
   start_at              timestamptz,
   end_at                timestamptz,
@@ -686,7 +712,8 @@ returns table (
   professional_slug     text,
   professional_whatsapp text,
   professional_address  text,
-  professional_instagram text
+  professional_instagram text,
+  professional_custom_field_label text
 )
 language plpgsql
 security definer
@@ -707,10 +734,10 @@ begin
 
   return query
   select
-    a.id, a.professional_id, a.patient_name, a.patient_phone, a.patient_email,
-    a.obra_social, a.numero_orden, a.motivo, a.is_particular,
+    a.id, a.professional_id, a.patient_name, a.patient_phone, a.patient_email, a.patient_dni,
+    a.obra_social, a.numero_orden, a.motivo, a.custom_field_value, a.is_particular,
     a.start_at, a.end_at, a.status, a.payment_status, a.code, a.hold_expires_at, a.created_at,
-    p.name, p.slug, p.whatsapp, p.address, p.instagram
+    p.name, p.slug, p.whatsapp, p.address, p.instagram, p.custom_field_label
   from public.appointments a
   join public.professionals p on p.id = a.professional_id
   where a.code = v_code;
